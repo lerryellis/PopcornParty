@@ -11,7 +11,7 @@ import VoicePanel, { Participant } from '@/components/VoicePanel';
 import ChatPanel, { ChatMessage } from '@/components/ChatPanel';
 import TicketModal from '@/components/TicketModal';
 
-const R2_ENABLED = process.env.NEXT_PUBLIC_R2_ENABLED === 'true';
+const R2_CONFIGURED = process.env.NEXT_PUBLIC_R2_ENABLED === 'true';
 
 export default function PartyRoom() {
   const params = useParams();
@@ -25,6 +25,12 @@ export default function PartyRoom() {
   const [nameInput, setNameInput] = useState('');
   const [joined, setJoined] = useState(false);
   const [userId] = useState(() => uuidv4());
+
+  // Transport mode: null = not yet chosen (Ellis gets to pick), true = R2, false = P2P
+  const [useR2, setUseR2] = useState<boolean | null>(null);
+  const isEllis = nameInput.trim().toLowerCase() === 'ellis';
+  // Derived: true when we know the mode
+  const R2_ENABLED = useR2 === true;
 
   const [file, setFile] = useState<File | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -125,9 +131,12 @@ export default function PartyRoom() {
     };
   }, [r2Key]);
 
-  const handleJoin = () => {
+  const handleJoin = (mode?: boolean) => {
     const name = nameInput.trim();
     if (!name) return;
+    // Ellis (host) gets to choose; everyone else auto-uses R2 if configured
+    const resolvedR2 = mode !== undefined ? mode : R2_CONFIGURED;
+    setUseR2(resolvedR2);
     setUsername(name);
     setJoined(true);
   };
@@ -178,7 +187,7 @@ export default function PartyRoom() {
   // === Join screen ===
   if (!joined) {
     return (
-      <main className="min-h-screen flex items-center justify-center px-4">
+      <main className="min-h-screen flex items-center justify-center px-4 bg-[#0F172A]">
         <div className="w-full max-w-sm">
           <div className="text-center mb-8">
             <span className="text-4xl">🍿</span>
@@ -189,25 +198,57 @@ export default function PartyRoom() {
               Room <span className="text-[#FACC15] font-mono">{roomId}</span>
             </p>
           </div>
+
           <div className="space-y-3">
             <input
               type="text"
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleJoin()}
+              onKeyDown={(e) => e.key === 'Enter' && !isEllis && handleJoin()}
               placeholder="Your name..."
               maxLength={30}
               autoFocus
               className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-[#475569] focus:outline-none focus:border-[#FACC15] transition-colors"
             />
-            <button
-              onClick={handleJoin}
-              disabled={!nameInput.trim()}
-              className="w-full py-3.5 rounded-xl font-bold text-black bg-[#FACC15] hover:bg-yellow-300 disabled:opacity-40 transition-all"
-            >
-              {isHost ? '🎬 Open the Projector' : '🎫 Take My Seat'}
-            </button>
+
+            {/* Ellis (host only) gets a transport picker */}
+            {isHost && isEllis && nameInput.trim() ? (
+              <div className="space-y-2">
+                <p className="text-xs text-[#94A3B8] text-center pt-1">Choose streaming mode</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => handleJoin(false)}
+                    className="py-3.5 rounded-xl font-bold text-white border border-white/20 hover:border-[#38BDF8]/60 hover:bg-[#38BDF8]/10 transition-all text-sm"
+                  >
+                    🔗 P2P
+                    <span className="block text-[10px] font-normal text-[#94A3B8] mt-0.5">Direct · stays local</span>
+                  </button>
+                  <button
+                    onClick={() => handleJoin(true)}
+                    className="py-3.5 rounded-xl font-bold text-white border border-white/20 hover:border-[#FACC15]/60 hover:bg-[#FACC15]/10 transition-all text-sm"
+                  >
+                    ☁️ Cloudflare R2
+                    <span className="block text-[10px] font-normal text-[#94A3B8] mt-0.5">Upload · scales to 10+</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                onClick={() => handleJoin()}
+                disabled={!nameInput.trim()}
+                className="w-full py-3.5 rounded-xl font-bold text-black bg-[#FACC15] hover:bg-yellow-300 disabled:opacity-40 transition-all"
+              >
+                {isHost ? '🎬 Open the Projector' : '🎫 Take My Seat'}
+              </button>
+            )}
           </div>
+
+          {/* Mode hint for non-Ellis hosts */}
+          {isHost && !isEllis && nameInput.trim() && R2_CONFIGURED && (
+            <p className="text-center text-[10px] text-[#475569] mt-3">
+              ☁️ Will stream via Cloudflare R2
+            </p>
+          )}
         </div>
       </main>
     );
@@ -216,6 +257,7 @@ export default function PartyRoom() {
   const hostReady = isHost && !!file;
   const guestReady = !isHost && (R2_ENABLED ? !!guestVideoUrl : true);
   const showPlayer = hostReady || guestReady;
+  const uploadActive = isHost && R2_ENABLED && uploading;
 
   // === Main party room ===
   return (
@@ -287,7 +329,7 @@ export default function PartyRoom() {
                   </span>
                 )}
               </div>
-            ) : isHost && R2_ENABLED && uploading ? (
+            ) : uploadActive ? (
               <div className="h-full rounded-[18px] bg-black/30 flex flex-col items-center justify-center gap-6 px-8">
                 <div className="text-4xl">📡</div>
                 <div className="w-full max-w-sm">
