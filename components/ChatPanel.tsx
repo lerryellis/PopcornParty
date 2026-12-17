@@ -43,13 +43,11 @@ export default function ChatPanel({ messages, onSend, username }: ChatPanelProps
     const panel = document.getElementById('floatingChatPanel');
     if (!panel) return;
     if (focused) {
-      panel.style.backgroundColor = 'rgba(2,6,23,0.98)';
-      panel.style.borderColor = 'rgba(250,204,21,0.65)';
-      panel.style.boxShadow = '0 18px 48px rgba(0,0,0,0.85)';
+      panel.style.backgroundColor = 'rgba(2,6,23,0.92)';
+      panel.style.boxShadow = '0 18px 48px rgba(0,0,0,0.75)';
     } else {
-      panel.style.backgroundColor = 'rgba(15,23,42,0.88)';
-      panel.style.borderColor = 'rgba(148,163,184,0.35)';
-      panel.style.boxShadow = '0 14px 40px rgba(0,0,0,0.55)';
+      panel.style.backgroundColor = 'rgba(15,23,42,0.72)';
+      panel.style.boxShadow = '0 14px 40px rgba(0,0,0,0.45)';
     }
   };
 
@@ -78,11 +76,11 @@ export default function ChatPanel({ messages, onSend, username }: ChatPanelProps
       {/* Bottom pill bar */}
       <aside
         id="floatingChatPanel"
-        className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-2xl z-40 rounded-full backdrop-blur-xl border overflow-hidden"
+        className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-2xl z-40 rounded-full backdrop-blur-xl overflow-hidden"
         style={{
-          backgroundColor: 'rgba(15,23,42,0.88)',
-          borderColor: 'rgba(148,163,184,0.35)',
-          boxShadow: '0 14px 40px rgba(0,0,0,0.55)',
+          backgroundColor: 'rgba(15,23,42,0.72)',
+          border: 'none',
+          boxShadow: '0 14px 40px rgba(0,0,0,0.45)',
           transition: 'background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease',
         }}
         onMouseEnter={() => setFocused(true)}
@@ -101,8 +99,8 @@ export default function ChatPanel({ messages, onSend, username }: ChatPanelProps
             autoComplete="off"
             maxLength={220}
             aria-label="Live message input"
-            className="flex-1 min-w-0 border border-slate-600/80 focus:outline-none rounded-full px-4 sm:px-5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-400"
-            style={{ backgroundColor: 'rgba(15,23,42,0.92)', transition: 'background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease' }}
+            className="flex-1 min-w-0 focus:outline-none rounded-full px-4 sm:px-5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-400"
+            style={{ backgroundColor: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.1)', transition: 'background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease' }}
             onFocus={(e) => {
               e.currentTarget.style.backgroundColor = 'rgba(0,0,0,0.98)';
               e.currentTarget.style.borderColor = '#FACC15';

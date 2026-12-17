@@ -261,7 +261,7 @@ export default function PartyRoom() {
 
   // === Main party room ===
   return (
-    <div className="h-screen flex flex-col bg-[#0F172A] overflow-hidden">
+    <div className="h-screen flex flex-col bg-[#0F172A]">
       {/* Header */}
       <header className="flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-[#0F172A]/80 backdrop-blur-sm flex-shrink-0">
         <div className="flex items-center gap-2">
@@ -293,7 +293,7 @@ export default function PartyRoom() {
 
       {/* Theater workspace */}
       <main className="flex-1 w-full px-2 sm:px-3 pb-2.5 pt-1 flex flex-col min-h-0 overflow-hidden">
-        <section className="w-full flex-1 flex flex-col min-h-0 bg-black/60 backdrop-blur-xl border border-slate-700/80 rounded-[24px] p-2 sm:p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.45)] overflow-hidden">
+        <section className="w-full flex-1 flex flex-col min-h-0 bg-black/60 backdrop-blur-xl border border-slate-700/80 rounded-[24px] p-2 sm:p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
 
           {/* Video stage */}
           <div className="flex-1 min-h-0 relative">
