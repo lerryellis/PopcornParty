@@ -2,14 +2,34 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { v4 as uuidv4 } from 'uuid';
+
+const ADJECTIVES = [
+  'wobbly','sneaky','cosmic','buttery','cursed','soggy','chaotic','haunted',
+  'fuzzy','spooky','grumpy','slimy','bouncy','crunchy','zesty','wiggly',
+  'dramatic','suspicious','invisible','electric','ancient','tiny','sleepy',
+  'frantic','melted','crispy','fluffy','damp','magical','stinky',
+];
+
+const NOUNS = [
+  'popcorn','projector','cinema','reel','curtain','usher','ticket','snack',
+  'remote','couch','blanket','credits','sequel','reboot','cameo','spoiler',
+  'cliffhanger','montage','director','subplot','flashback','jumpcut','blooper',
+  'trailer','clapboard','dolby','intermission','matinee','screening','dimmer',
+];
+
+function funRoomId(): string {
+  const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
+  const noun = NOUNS[Math.floor(Math.random() * NOUNS.length)];
+  const num = Math.floor(Math.random() * 90) + 10;
+  return `${adj}-${noun}-${num}`;
+}
 
 export default function Home() {
   const router = useRouter();
   const [joinCode, setJoinCode] = useState('');
 
   const startParty = () => {
-    const roomId = uuidv4().slice(0, 8);
+    const roomId = funRoomId();
     router.push(`/party/${roomId}?host=true`);
   };
 

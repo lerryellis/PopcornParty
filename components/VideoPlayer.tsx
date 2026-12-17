@@ -11,7 +11,6 @@ export interface SyncEvent {
 interface VideoPlayerProps {
   isHost: boolean;
   file?: File;
-  // R2 mode: direct URL for host preview or guest playback
   videoUrl?: string;
   r2HostUrl?: string;
   onSyncEvent?: (event: SyncEvent) => void;
@@ -27,6 +26,47 @@ function formatTime(secs: number): string {
   const s = Math.floor(secs % 60);
   if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function SampleCanvas() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const BARS = ['#FFFFFF', '#FFFF00', '#00FFFF', '#00FF00', '#FF00FF', '#FF0000', '#0000FF', '#000000'];
+    let raf: number;
+
+    const draw = () => {
+      const w = (canvas.width = canvas.offsetWidth);
+      const h = (canvas.height = canvas.offsetHeight);
+      const bw = w / BARS.length;
+
+      BARS.forEach((color, i) => {
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 0.18;
+        ctx.fillRect(i * bw, 0, bw, h);
+      });
+
+      ctx.globalAlpha = 0.06;
+      for (let y = 0; y < h; y += 2) {
+        const brightness = Math.random() * 255;
+        ctx.fillStyle = `rgb(${brightness},${brightness},${brightness})`;
+        ctx.fillRect(0, y, w, 1);
+      }
+      ctx.globalAlpha = 1;
+
+      raf = requestAnimationFrame(draw);
+    };
+
+    draw();
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return <canvas ref={canvasRef} className="w-full h-full block" />;
 }
 
 export default function VideoPlayer({
@@ -46,17 +86,14 @@ export default function VideoPlayer({
   const [hostSrc, setHostSrc] = useState<string | null>(null);
   const suppressSyncRef = useRef(false);
 
-  // Guest MediaSource
   const { attachVideo, appendChunk } = useMediaSource();
 
-  // Give parent access to appendChunk so WebRTC can feed it
   useEffect(() => {
     if (!isHost && setAppendChunk) {
       setAppendChunk(() => appendChunk);
     }
   }, [isHost, appendChunk, setAppendChunk]);
 
-  // Create object URL for host file
   useEffect(() => {
     if (!isHost || !file) return;
     const url = URL.createObjectURL(file);
@@ -64,7 +101,6 @@ export default function VideoPlayer({
     return () => URL.revokeObjectURL(url);
   }, [isHost, file]);
 
-  // Apply incoming sync events (guests only)
   useEffect(() => {
     if (isHost) return;
     const latest = syncEvents[syncEvents.length - 1];
@@ -134,20 +170,21 @@ export default function VideoPlayer({
 
   const setVideoRef = (el: HTMLVideoElement | null) => {
     hostVideoRef.current = el;
-    // Use MSE for guest P2P mode only (no videoUrl means P2P chunks)
     if (!isHost && !videoUrl && el) attachVideo(el);
   };
 
-  // Effective src: direct URL (R2) beats object URL beats MSE
   const effectiveSrc = videoUrl ?? (isHost ? (hostSrc ?? undefined) : undefined);
-  const noVideo = !effectiveSrc && isHost && !file;
+  const noVideo = !effectiveSrc && (!isHost || !file);
 
   return (
-    <div className="relative w-full h-full bg-black flex flex-col rounded-lg overflow-hidden">
-      {/* Video element */}
+    <div className="relative w-full h-full bg-black flex flex-col rounded-[18px] overflow-hidden">
       {noVideo ? (
-        <div className="flex-1 flex items-center justify-center text-[#475569]">
-          <p>No file selected</p>
+        <div className="flex-1 relative overflow-hidden">
+          <SampleCanvas />
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 pointer-events-none">
+            <div className="text-5xl opacity-80">🎬</div>
+            <p className="text-white/60 text-sm font-medium">Waiting for the Projectionist…</p>
+          </div>
         </div>
       ) : (
         <video
@@ -163,7 +200,6 @@ export default function VideoPlayer({
         />
       )}
 
-      {/* LIVE badge */}
       {isLive && (
         <div className="absolute top-3 left-3 flex items-center gap-1.5 bg-black/70 rounded-full px-2.5 py-1">
           <span className="live-badge w-2 h-2 rounded-full bg-[#EF4444] block" />
@@ -171,10 +207,8 @@ export default function VideoPlayer({
         </div>
       )}
 
-      {/* Controls */}
       {!noVideo && (
         <div className="bg-gradient-to-t from-black/90 to-transparent px-3 pb-3 pt-6 flex flex-col gap-2">
-          {/* Scrubber */}
           <input
             type="range"
             min={0}
@@ -186,10 +220,8 @@ export default function VideoPlayer({
             className="w-full h-1 accent-[#FACC15] cursor-pointer disabled:cursor-default"
           />
 
-          {/* Controls row */}
           <div className="flex items-center justify-between gap-3 text-white">
             <div className="flex items-center gap-3">
-              {/* Play/Pause */}
               <button
                 onClick={togglePlay}
                 disabled={!isHost}
@@ -198,15 +230,12 @@ export default function VideoPlayer({
               >
                 {playing ? '⏸' : '▶️'}
               </button>
-
-              {/* Time */}
               <span className="text-xs text-[#94A3B8] tabular-nums">
                 {formatTime(currentTime)} / {formatTime(duration)}
               </span>
             </div>
 
             <div className="flex items-center gap-3">
-              {/* Volume */}
               <div className="flex items-center gap-1.5">
                 <span className="text-sm">{volume === 0 ? '🔇' : '🔊'}</span>
                 <input
@@ -219,8 +248,6 @@ export default function VideoPlayer({
                   className="w-16 h-1 accent-[#FACC15] cursor-pointer"
                 />
               </div>
-
-              {/* Fullscreen */}
               <button
                 onClick={handleFullscreen}
                 className="text-sm hover:text-[#FACC15] transition-colors"

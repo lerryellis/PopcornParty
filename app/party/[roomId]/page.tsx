@@ -48,20 +48,14 @@ export default function PartyRoom() {
     onVideoChunk: (chunk) => appendChunkRef.current?.(chunk),
   });
 
-  // Join room once username is set
   useEffect(() => {
     if (!joined || !socket) return;
-
     socket.emit('join-room', roomId, userId, username, isHost);
     if (isHost) setShowTicket(true);
     if (!isHost) socket.emit('request-sync', roomId);
-
-    return () => {
-      socket.emit('leave-room');
-    };
+    return () => { socket.emit('leave-room'); };
   }, [joined, socket, roomId, userId, username, isHost]);
 
-  // Socket event listeners
   useEffect(() => {
     if (!socket) return;
 
@@ -119,7 +113,6 @@ export default function PartyRoom() {
     };
   }, [socket, isHost]);
 
-  // Cleanup R2 object when host leaves
   useEffect(() => {
     return () => {
       if (r2Key) {
@@ -160,7 +153,6 @@ export default function PartyRoom() {
   const handleFileSelect = async (f: File | null) => {
     if (!f) return;
     setFile(f);
-
     if (R2_ENABLED) {
       try {
         const url = await upload(f, roomId);
@@ -197,7 +189,6 @@ export default function PartyRoom() {
               Room <span className="text-[#FACC15] font-mono">{roomId}</span>
             </p>
           </div>
-
           <div className="space-y-3">
             <input
               type="text"
@@ -222,8 +213,7 @@ export default function PartyRoom() {
     );
   }
 
-  // Decide what the host video area shows
-  const hostReady = isHost && (R2_ENABLED ? !!file : !!file);
+  const hostReady = isHost && !!file;
   const guestReady = !isHost && (R2_ENABLED ? !!guestVideoUrl : true);
   const showPlayer = hostReady || guestReady;
 
@@ -242,7 +232,6 @@ export default function PartyRoom() {
             {roomId}
           </span>
         </div>
-
         <div className="flex items-center gap-3">
           <span className="text-sm text-[#94A3B8]">👥 {participants.length + 1}</span>
           <button
@@ -260,92 +249,93 @@ export default function PartyRoom() {
         </div>
       </header>
 
-      {/* Body */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
-        {/* Video section */}
-        <div className="flex-1 min-h-0 p-2 lg:p-3">
-          {isHost && !file ? (
-            // File picker for host
-            <div
-              onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
-              onDragLeave={() => setIsDragOver(false)}
-              onDrop={handleDrop}
-              className={`h-full rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-4 cursor-pointer transition-all ${
-                isDragOver
-                  ? 'border-[#FACC15] bg-[#FACC15]/5'
-                  : 'border-[#FACC15]/30 hover:border-[#FACC15]/60 bg-black/30'
-              }`}
-              onClick={() => document.getElementById('file-input')?.click()}
-            >
-              <input
-                id="file-input"
-                type="file"
-                accept="video/*"
-                className="hidden"
-                onChange={(e) => handleFileSelect(e.target.files?.[0] ?? null)}
-              />
-              <div className="text-5xl">{isDragOver ? '🎬' : '🍿'}</div>
-              <div className="text-center px-4">
-                <p className="text-white font-semibold mb-1">Drop your movie here</p>
-                <p className="text-[#475569] text-sm">or click to browse · any video file</p>
-              </div>
-              {R2_ENABLED ? (
-                <span className="text-xs text-[#FACC15]/60 ticket-dashed px-4 py-1.5 rounded-full">
-                  Uploads to Cloudflare R2 · streams to everyone
-                </span>
-              ) : (
-                <span className="text-xs text-[#FACC15]/60 ticket-dashed px-4 py-1.5 rounded-full">
-                  File stays on your computer
-                </span>
-              )}
-            </div>
-          ) : isHost && R2_ENABLED && uploading ? (
-            // R2 upload progress
-            <div className="h-full rounded-xl bg-black/30 flex flex-col items-center justify-center gap-6 px-8">
-              <div className="text-4xl">📡</div>
-              <div className="w-full max-w-sm">
-                <div className="flex justify-between text-sm mb-2">
-                  <span className="text-white font-medium">{file?.name}</span>
-                  <span className="text-[#FACC15]">{progress}%</span>
-                </div>
-                <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-[#FACC15] rounded-full transition-all duration-300"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-                <p className="text-[#94A3B8] text-xs mt-3 text-center">
-                  Uploading to Cloudflare R2 · your crew will start streaming once done
-                </p>
-              </div>
-              {uploadError && (
-                <p className="text-[#EF4444] text-sm">{uploadError}</p>
-              )}
-            </div>
-          ) : showPlayer ? (
-            <VideoPlayer
-              isHost={isHost}
-              file={(!R2_ENABLED && isHost) ? (file ?? undefined) : undefined}
-              videoUrl={R2_ENABLED ? (isHost ? undefined : (guestVideoUrl ?? undefined)) : undefined}
-              r2HostUrl={R2_ENABLED && isHost && !uploading ? (guestVideoUrl ?? undefined) : undefined}
-              onSyncEvent={handleSyncEvent}
-              syncEvents={syncEvents}
-              setAppendChunk={(fn) => { appendChunkRef.current = fn; }}
-              isLive={!!file && isHost}
-              sendVideoChunk={!R2_ENABLED ? sendVideoChunk : undefined}
-            />
-          ) : (
-            // Guest waiting for host to start
-            <div className="h-full rounded-xl bg-black/30 flex flex-col items-center justify-center gap-3">
-              <div className="text-4xl animate-pulse">🍿</div>
-              <p className="text-[#94A3B8]">Waiting for the Projectionist to load a film…</p>
-            </div>
-          )}
-        </div>
+      {/* Theater workspace */}
+      <main className="flex-1 w-full px-2 sm:px-3 pb-2.5 pt-1 flex flex-col min-h-0 overflow-hidden">
+        <section className="w-full flex-1 flex flex-col min-h-0 bg-black/60 backdrop-blur-xl border border-slate-700/80 rounded-[24px] p-2 sm:p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.45)] overflow-hidden">
 
-        {/* Sidebar */}
-        <div className="w-full lg:w-72 xl:w-80 flex flex-col lg:flex-col border-t lg:border-t-0 lg:border-l border-white/10 min-h-0">
-          <div className="h-48 lg:h-auto lg:flex-[0_0_auto] lg:max-h-64 border-b border-white/10 overflow-hidden">
+          {/* Video stage */}
+          <div className="flex-1 min-h-0 relative">
+            {isHost && !file ? (
+              <div
+                onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+                onDragLeave={() => setIsDragOver(false)}
+                onDrop={handleDrop}
+                className={`h-full rounded-[18px] border-2 border-dashed flex flex-col items-center justify-center gap-4 cursor-pointer transition-all ${
+                  isDragOver ? 'border-[#FACC15] bg-[#FACC15]/5' : 'border-[#FACC15]/30 hover:border-[#FACC15]/60 bg-black/30'
+                }`}
+                onClick={() => document.getElementById('file-input')?.click()}
+              >
+                <input
+                  id="file-input"
+                  type="file"
+                  accept="video/*"
+                  className="hidden"
+                  onChange={(e) => handleFileSelect(e.target.files?.[0] ?? null)}
+                />
+                <div className="text-5xl">{isDragOver ? '🎬' : '🍿'}</div>
+                <div className="text-center px-4">
+                  <p className="text-white font-semibold mb-1">Drop your movie here</p>
+                  <p className="text-[#475569] text-sm">or click to browse · any video file</p>
+                </div>
+                {R2_ENABLED ? (
+                  <span className="text-xs text-[#FACC15]/60 border border-dashed border-[#FACC15]/30 px-4 py-1.5 rounded-full">
+                    Uploads to Cloudflare R2 · streams to everyone
+                  </span>
+                ) : (
+                  <span className="text-xs text-[#FACC15]/60 border border-dashed border-[#FACC15]/30 px-4 py-1.5 rounded-full">
+                    File stays on your computer
+                  </span>
+                )}
+              </div>
+            ) : isHost && R2_ENABLED && uploading ? (
+              <div className="h-full rounded-[18px] bg-black/30 flex flex-col items-center justify-center gap-6 px-8">
+                <div className="text-4xl">📡</div>
+                <div className="w-full max-w-sm">
+                  <div className="flex justify-between text-sm mb-2">
+                    <span className="text-white font-medium">{file?.name}</span>
+                    <span className="text-[#FACC15]">{progress}%</span>
+                  </div>
+                  <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#FACC15] rounded-full transition-all duration-300"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  <p className="text-[#94A3B8] text-xs mt-3 text-center">
+                    Uploading to Cloudflare R2 · your crew will start streaming once done
+                  </p>
+                </div>
+                {uploadError && <p className="text-[#EF4444] text-sm">{uploadError}</p>}
+              </div>
+            ) : showPlayer ? (
+              <div className="h-full rounded-[18px] overflow-hidden">
+                <VideoPlayer
+                  isHost={isHost}
+                  file={(!R2_ENABLED && isHost) ? (file ?? undefined) : undefined}
+                  videoUrl={R2_ENABLED ? (isHost ? undefined : (guestVideoUrl ?? undefined)) : undefined}
+                  r2HostUrl={R2_ENABLED && isHost && !uploading ? (guestVideoUrl ?? undefined) : undefined}
+                  onSyncEvent={handleSyncEvent}
+                  syncEvents={syncEvents}
+                  setAppendChunk={(fn) => { appendChunkRef.current = fn; }}
+                  isLive={!!file && isHost}
+                  sendVideoChunk={!R2_ENABLED ? sendVideoChunk : undefined}
+                />
+              </div>
+            ) : (
+              <div className="h-full rounded-[18px] overflow-hidden">
+                <VideoPlayer
+                  isHost={false}
+                  onSyncEvent={handleSyncEvent}
+                  syncEvents={syncEvents}
+                  setAppendChunk={(fn) => { appendChunkRef.current = fn; }}
+                  isLive={false}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Crew mics strip */}
+          <div className="bg-[#0F172A]/75 backdrop-blur-xl border border-slate-700/80 rounded-[18px] mt-2 shrink-0">
             <VoicePanel
               participants={participants}
               localMuted={isMuted}
@@ -354,17 +344,12 @@ export default function PartyRoom() {
               isHost={isHost}
             />
           </div>
-          <div className="flex-1 min-h-0 overflow-hidden">
-            <ChatPanel
-              messages={messages}
-              onSend={handleSendChat}
-              username={username}
-            />
-          </div>
-        </div>
-      </div>
+
+        </section>
+      </main>
 
       {showTicket && <TicketModal roomId={roomId} onClose={() => setShowTicket(false)} />}
+      <ChatPanel messages={messages} onSend={handleSendChat} username={username} />
     </div>
   );
 }
