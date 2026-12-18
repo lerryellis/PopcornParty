@@ -1,4 +1,5 @@
 import { upgradeWebSocket } from '@vercel/functions';
+import type { NextRequest } from 'next/server';
 
 interface Participant {
   userId: string;
@@ -49,15 +50,15 @@ function getOrCreateRoom(roomId: string): Room {
   return rooms.get(roomId)!;
 }
 
-export const GET = upgradeWebSocket(() => {
+// upgradeWebSocket returns Promise<Response>; wrap in a function to satisfy Next.js route types
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function GET(_req: NextRequest) {
+  return upgradeWebSocket((ws: any) => {
   const socketId = crypto.randomUUID();
 
-  return {
-    onOpen(_evt: Event, ws: WebSocket) {
-      send(ws, { type: 'connected', socketId });
-    },
+  send(ws, { type: 'connected', socketId });
 
-    onMessage(evt: MessageEvent, ws: WebSocket) {
+  ws.addEventListener('message', (evt: MessageEvent) => {
       let msg: Record<string, unknown>;
       try {
         msg = JSON.parse(evt.data as string) as Record<string, unknown>;
@@ -178,20 +179,20 @@ export const GET = upgradeWebSocket(() => {
           break;
         }
       }
-    },
+  });
 
-    onClose(_evt: Event, _ws: WebSocket) {
-      const roomId = socketToRoom.get(socketId);
-      if (roomId) {
-        const room = rooms.get(roomId);
-        if (room) {
-          const p = room.sockets.get(socketId);
-          room.sockets.delete(socketId);
-          if (p) broadcast(roomId, { type: 'user-left', userId: p.userId, socketId });
-          if (room.sockets.size === 0) rooms.delete(roomId);
-        }
-        socketToRoom.delete(socketId);
+  ws.addEventListener('close', () => {
+    const roomId = socketToRoom.get(socketId);
+    if (roomId) {
+      const room = rooms.get(roomId);
+      if (room) {
+        const p = room.sockets.get(socketId);
+        room.sockets.delete(socketId);
+        if (p) broadcast(roomId, { type: 'user-left', userId: p.userId, socketId });
+        if (room.sockets.size === 0) rooms.delete(roomId);
       }
-    },
-  };
-});
+      socketToRoom.delete(socketId);
+    }
+  });
+  });
+}
