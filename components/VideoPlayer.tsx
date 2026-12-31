@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMediaSource } from '@/lib/useMediaSource';
+import { GlitchTitle } from '@/components/fx/Glitch';
 
 export interface SyncEvent {
   type: 'play' | 'pause' | 'seek';
@@ -177,13 +178,13 @@ export default function VideoPlayer({
   const noVideo = !effectiveSrc && (!isHost || !file);
 
   return (
-    <div className="relative w-full h-full bg-black flex flex-col rounded-[18px] overflow-hidden">
+    <div className="relative w-full h-full bg-black flex flex-col rounded-2xl overflow-hidden">
       {noVideo ? (
         <div className="flex-1 relative overflow-hidden">
           <SampleCanvas />
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 pointer-events-none">
-            <div className="text-5xl opacity-80">🎬</div>
-            <p className="text-white/60 text-sm font-medium">Waiting for the Projectionist…</p>
+            <span className="halo w-16 h-16 rounded-full border-2 border-accent" />
+            <GlitchTitle as="p" lines={['Waiting for', 'the Projectionist']} className="text-center text-[clamp(26px,3.4vw,46px)] tracking-[.12em]" />
           </div>
         </div>
       ) : (
@@ -202,8 +203,8 @@ export default function VideoPlayer({
 
       {isLive && (
         <div className="absolute top-3 left-3 flex items-center gap-1.5 bg-black/70 rounded-full px-2.5 py-1">
-          <span className="live-badge w-2 h-2 rounded-full bg-[#EF4444] block" />
-          <span className="text-xs font-bold text-white tracking-widest">LIVE</span>
+          <span className="live-badge w-2 h-2 rounded-full bg-accent block" />
+          <span className="font-display text-sm leading-none pt-0.5 text-white tracking-[.15em]">LIVE</span>
         </div>
       )}
 
@@ -217,7 +218,7 @@ export default function VideoPlayer({
             value={currentTime}
             onChange={handleSeek}
             disabled={!isHost}
-            className="w-full h-1 accent-[#FACC15] cursor-pointer disabled:cursor-default"
+            className="w-full h-1 accent-[#E61E1E] cursor-pointer disabled:cursor-default"
           />
 
           <div className="flex items-center justify-between gap-3 text-white">
@@ -225,12 +226,15 @@ export default function VideoPlayer({
               <button
                 onClick={togglePlay}
                 disabled={!isHost}
-                className="text-xl hover:text-[#FACC15] transition-colors disabled:opacity-40"
+                className="text-xl hover:text-accent transition-colors disabled:opacity-40"
                 title={playing ? 'Pause' : 'Play'}
+                aria-label={playing ? 'Pause' : 'Play'}
               >
-                {playing ? '⏸' : '▶️'}
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden>
+                  <path d={playing ? 'M4 2h3.5v14H4zM10.5 2H14v14h-3.5z' : 'M4 1.5v15L16 9z'} />
+                </svg>
               </button>
-              <span className="text-xs text-[#94A3B8] tabular-nums">
+              <span className="text-xs text-soft tabular-nums">
                 {formatTime(currentTime)} / {formatTime(duration)}
               </span>
             </div>
@@ -245,12 +249,12 @@ export default function VideoPlayer({
                   step={0.05}
                   value={volume}
                   onChange={handleVolume}
-                  className="w-16 h-1 accent-[#FACC15] cursor-pointer"
+                  className="w-16 h-1 accent-[#E61E1E] cursor-pointer"
                 />
               </div>
               <button
                 onClick={handleFullscreen}
-                className="text-sm hover:text-[#FACC15] transition-colors"
+                className="text-sm hover:text-accent transition-colors"
                 title="Fullscreen"
               >
                 ⛶

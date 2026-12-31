@@ -39,20 +39,22 @@ export default function VoicePanel({
   ];
 
   return (
-    <div className="flex items-center gap-2 px-3 py-2 w-full overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+    <div className="flex items-center gap-2 py-2 px-0.5 w-full overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
       {allParticipants.map((p) => (
         <ParticipantChip key={p.socketId} participant={p} isLocal={p.socketId === 'local'} />
       ))}
       <div className="ml-auto shrink-0 pl-2">
         <button
           onClick={onToggleMute}
-          className={`text-xs px-3 py-1.5 rounded-full font-semibold transition-all whitespace-nowrap ${
+          aria-pressed={localMuted}
+          className={`btn btn-sm ${
             localMuted
-              ? 'bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/40 hover:bg-[#EF4444]/30'
-              : 'bg-[#22C55E]/20 text-[#22C55E] border border-[#22C55E]/40 hover:bg-[#22C55E]/30'
+              ? 'btn-red text-accent'
+              : ''
           }`}
         >
-          {localMuted ? '🔇 Shushed' : '🎙 Live'}
+          {!localMuted && <span className="live-badge w-2 h-2 rounded-full bg-accent -mt-0.5" />}
+          {localMuted ? 'Shushed' : 'Mic live'}
         </button>
       </div>
     </div>
@@ -64,13 +66,13 @@ function ParticipantChip({ participant, isLocal }: { participant: Participant; i
   const isMuted = participant.isMuted ?? false;
 
   return (
-    <div className={`flex items-center gap-1.5 px-2 py-1 rounded-full shrink-0 transition-all ${
-      isLocal ? 'bg-white/15' : 'bg-white/[0.08] hover:bg-white/[0.12]'
-    } ${!isMuted ? 'ring-1 ring-[#22C55E]/50' : ''}`}>
+    <div className={`rise flex items-center gap-2 pl-2 pr-3 h-9 rounded-full border shrink-0 transition-colors ${
+      isLocal ? 'border-[#CABAC0]' : 'border-line'
+    }`}>
       <span className="text-base">{emoji}</span>
-      <span className="text-xs font-medium text-white max-w-[72px] truncate">{participant.username}</span>
-      {participant.isHost && <span className="text-[9px] text-[#FACC15] font-bold uppercase">🎬</span>}
-      <span className="text-xs">{isMuted ? '🔇' : '🎙'}</span>
+      <span className="text-sm max-w-[96px] truncate">{participant.username}</span>
+      {participant.isHost && <span className="font-display uppercase tracking-[.12em] text-xs text-accent pt-0.5">Host</span>}
+      <span className={`w-1.5 h-1.5 rounded-full ${isMuted ? 'bg-line' : 'bg-accent live-badge'}`} title={isMuted ? 'Muted' : 'Mic on'} />
     </div>
   );
 }

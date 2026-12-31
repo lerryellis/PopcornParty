@@ -10,6 +10,9 @@ import VideoPlayer, { SyncEvent } from '@/components/VideoPlayer';
 import VoicePanel, { Participant } from '@/components/VoicePanel';
 import ChatPanel, { ChatMessage } from '@/components/ChatPanel';
 import TicketModal from '@/components/TicketModal';
+import { useFx } from '@/components/fx/Fx';
+import { GlitchLabel, GlitchTitle } from '@/components/fx/Glitch';
+import Logo from '@/components/fx/Logo';
 
 const R2_CONFIGURED = process.env.NEXT_PUBLIC_R2_ENABLED === 'true';
 
@@ -43,7 +46,13 @@ export default function PartyRoom() {
   const [showTicket, setShowTicket] = useState(false);
   const appendChunkRef = useRef<((chunk: ArrayBuffer) => void) | null>(null);
 
+  const { warp, setCalm } = useFx();
   const { socket } = useSocket();
+
+  useEffect(() => {
+    setCalm(joined);
+    return () => setCalm(false);
+  }, [joined, setCalm]);
   const { upload, progress, uploading, error: uploadError, r2Key } = useR2Upload();
 
   const { sendVideoChunk, isMuted, toggleMute } = useWebRTC({
@@ -136,9 +145,11 @@ export default function PartyRoom() {
     if (!name) return;
     // Ellis (host) gets to choose; everyone else auto-uses R2 if configured
     const resolvedR2 = mode !== undefined ? mode : R2_CONFIGURED;
-    setUseR2(resolvedR2);
-    setUsername(name);
-    setJoined(true);
+    warp(() => {
+      setUseR2(resolvedR2);
+      setUsername(name);
+      setJoined(true);
+    });
   };
 
   const handleSyncEvent = useCallback(
@@ -181,75 +192,65 @@ export default function PartyRoom() {
 
   const handleLeave = () => {
     socket?.emit('leave-room');
-    router.push('/');
+    warp(() => router.push('/'));
   };
 
   // === Join screen ===
   if (!joined) {
     return (
-      <main className="min-h-screen flex items-center justify-center px-4 bg-[#0F172A]">
-        <div className="w-full max-w-sm">
-          <div className="text-center mb-8">
-            <span className="text-4xl">🍿</span>
-            <h1 className="text-2xl font-black text-white mt-2">
-              {isHost ? 'Start Your Party' : 'Join the Party'}
-            </h1>
-            <p className="text-[#94A3B8] text-sm mt-1">
-              Room <span className="text-[#FACC15] font-mono">{roomId}</span>
-            </p>
-          </div>
+      <main className="min-h-dvh flex flex-col items-center justify-center px-6 py-24 text-center">
+        <button type="button" onClick={() => warp(() => router.push('/'))} aria-label="Back to PopcornParty home"
+          className="absolute top-0 left-5 md:left-[8%] h-20 cursor-pointer">
+          <Logo />
+        </button>
 
-          <div className="space-y-3">
-            <input
-              type="text"
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !isEllis && handleJoin()}
-              placeholder="Your name..."
-              maxLength={30}
-              autoFocus
-              className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-[#475569] focus:outline-none focus:border-[#FACC15] transition-colors"
-            />
+        <p className="rise font-display uppercase tracking-[.15em] text-accent text-base border-b-4 border-accent mb-5" style={{ '--d': '.1s' } as React.CSSProperties}>
+          Room {roomId}
+        </p>
+        <GlitchTitle as="h1" lines={isHost ? ['Start your party'] : ['Join the party']}
+          className="text-[clamp(36px,5vw,72px)] tracking-[.14em] mb-10" />
 
-            {/* Ellis (host only) gets a transport picker */}
-            {isHost && isEllis && nameInput.trim() ? (
-              <div className="space-y-2">
-                <p className="text-xs text-[#94A3B8] text-center pt-1">Choose streaming mode</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={() => handleJoin(false)}
-                    className="py-3.5 rounded-xl font-bold text-white border border-white/20 hover:border-[#38BDF8]/60 hover:bg-[#38BDF8]/10 transition-all text-sm"
-                  >
-                    🔗 P2P
-                    <span className="block text-[10px] font-normal text-[#94A3B8] mt-0.5">Direct · stays local</span>
+        <div className="rise w-full max-w-sm flex flex-col items-center gap-9" style={{ '--d': '.6s' } as React.CSSProperties}>
+          <input
+            type="text"
+            value={nameInput}
+            onChange={(e) => setNameInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && !(isHost && isEllis) && handleJoin()}
+            placeholder="Your name"
+            aria-label="Your name"
+            maxLength={30}
+            autoFocus
+            className="field text-center"
+          />
+
+          {/* Ellis (host only) gets a transport picker */}
+          {isHost && isEllis ? (
+            <div className="w-full">
+              <p className="text-sm text-soft mb-4">Choose streaming mode</p>
+              <div className="grid grid-cols-2 gap-4">
+                {[
+                  { r2: false, name: 'P2P', note: 'Direct, stays local' },
+                  { r2: true, name: 'Cloudflare R2', note: 'Upload, scales to 10+' },
+                ].map((m, i) => (
+                  <button key={m.name} type="button" onClick={() => handleJoin(m.r2)}
+                    className="rise gl-hover rounded-xl border-2 border-line hover:border-accent transition-colors py-4 px-2 cursor-pointer" style={{ '--d': `${i * 0.1}s` } as React.CSSProperties}>
+                    <span className="font-display uppercase tracking-[.1em] text-lg"><GlitchLabel text={m.name} /></span>
+                    <span className="block text-xs text-soft">{m.note}</span>
                   </button>
-                  <button
-                    onClick={() => handleJoin(true)}
-                    className="py-3.5 rounded-xl font-bold text-white border border-white/20 hover:border-[#FACC15]/60 hover:bg-[#FACC15]/10 transition-all text-sm"
-                  >
-                    ☁️ Cloudflare R2
-                    <span className="block text-[10px] font-normal text-[#94A3B8] mt-0.5">Upload · scales to 10+</span>
-                  </button>
-                </div>
+                ))}
               </div>
-            ) : (
-              <button
-                onClick={() => handleJoin()}
-                disabled={!nameInput.trim()}
-                className="w-full py-3.5 rounded-xl font-bold text-black bg-[#FACC15] hover:bg-yellow-300 disabled:opacity-40 transition-all"
-              >
-                {isHost ? '🎬 Open the Projector' : '🎫 Take My Seat'}
-              </button>
-            )}
-          </div>
-
-          {/* Mode hint for non-Ellis hosts */}
-          {isHost && !isEllis && nameInput.trim() && R2_CONFIGURED && (
-            <p className="text-center text-[10px] text-[#475569] mt-3">
-              ☁️ Will stream via Cloudflare R2
-            </p>
+            </div>
+          ) : (
+            <button type="button" onClick={() => handleJoin()} disabled={!nameInput.trim()} className="btn btn-solid">
+              <GlitchLabel text={isHost ? 'Open the projector' : 'Take my seat'} />
+            </button>
           )}
         </div>
+
+        {/* Mode hint for non-Ellis hosts */}
+        {isHost && !isEllis && nameInput.trim() && R2_CONFIGURED && (
+          <p className="text-xs text-soft mt-5">Will stream via Cloudflare R2</p>
+        )}
       </main>
     );
   }
@@ -261,39 +262,27 @@ export default function PartyRoom() {
 
   // === Main party room ===
   return (
-    <div className="h-screen flex flex-col bg-[#0F172A]">
+    <div className="h-dvh flex flex-col">
       {/* Header */}
-      <header className="flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-[#0F172A]/80 backdrop-blur-sm flex-shrink-0">
-        <div className="flex items-center gap-2">
-          <span className="text-xl">🍿</span>
-          <span className="font-black text-white hidden sm:block">
-            Popcorn<span className="text-[#FACC15]">Party</span>
-          </span>
-          <span className="text-[#475569] text-sm hidden sm:block">·</span>
-          <span className="font-mono text-xs text-[#94A3B8] bg-white/5 px-2 py-1 rounded-md">
-            {roomId}
+      <header className="rise flex items-center justify-between gap-3 px-4 sm:px-6 h-16 shrink-0" style={{ '--d': '.1s' } as React.CSSProperties}>
+        <div className="flex items-center gap-5 min-w-0">
+          <span className="hidden sm:block"><Logo /></span>
+          <span className="font-display uppercase tracking-[.12em] text-base text-soft truncate pt-1">
+            <span className="text-accent mr-2">Room</span>{roomId}
           </span>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-[#94A3B8]">👥 {participants.length + 1}</span>
-          <button
-            onClick={() => setShowTicket(true)}
-            className="text-xs px-3 py-1.5 rounded-full border border-[#FACC15]/40 text-[#FACC15] hover:bg-[#FACC15]/10 transition-colors"
-          >
-            🎫 Ticket
-          </button>
-          <button
-            onClick={handleLeave}
-            className="text-xs px-3 py-1.5 rounded-full border border-white/20 text-[#94A3B8] hover:border-[#EF4444]/50 hover:text-[#EF4444] transition-colors"
-          >
-            Leave
-          </button>
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <span className="font-display tracking-[.12em] uppercase text-base text-soft pt-1 mr-1">
+            {participants.length + 1}<span className="hidden sm:inline"> watching</span>
+          </span>
+          <button type="button" onClick={() => setShowTicket(true)} className="btn btn-red btn-sm gl-hover"><GlitchLabel text="Ticket" /></button>
+          <button type="button" onClick={handleLeave} className="btn btn-sm gl-hover"><GlitchLabel text="Leave" /></button>
         </div>
       </header>
 
-      {/* Theater workspace */}
-      <main className="flex-1 w-full px-2 sm:px-3 pb-2.5 pt-1 flex flex-col min-h-0 overflow-hidden">
-        <section className="w-full flex-1 flex flex-col min-h-0 bg-black/60 backdrop-blur-xl border border-slate-700/80 rounded-[24px] p-2 sm:p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+      {/* Theater workspace: bottom padding keeps the crew strip clear of the chat bar */}
+      <main className="flex-1 w-full px-3 sm:px-6 pb-[84px] flex flex-col min-h-0 overflow-hidden">
+        <section className="rise w-full flex-1 flex flex-col min-h-0" style={{ '--d': '.25s' } as React.CSSProperties}>
 
           {/* Video stage */}
           <div className="flex-1 min-h-0 relative">
@@ -302,8 +291,8 @@ export default function PartyRoom() {
                 onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
                 onDragLeave={() => setIsDragOver(false)}
                 onDrop={handleDrop}
-                className={`h-full rounded-[18px] border-2 border-dashed flex flex-col items-center justify-center gap-4 cursor-pointer transition-all ${
-                  isDragOver ? 'border-[#FACC15] bg-[#FACC15]/5' : 'border-[#FACC15]/30 hover:border-[#FACC15]/60 bg-black/30'
+                className={`relative h-full rounded-2xl border flex flex-col items-center justify-center gap-6 cursor-pointer transition-colors duration-300 ${
+                  isDragOver ? 'border-accent bg-accent/10' : 'border-line hover:border-accent bg-black/20'
                 }`}
                 onClick={() => document.getElementById('file-input')?.click()}
               >
@@ -314,43 +303,46 @@ export default function PartyRoom() {
                   className="hidden"
                   onChange={(e) => handleFileSelect(e.target.files?.[0] ?? null)}
                 />
-                <div className="text-5xl">{isDragOver ? '🎬' : '🍿'}</div>
-                <div className="text-center px-4">
-                  <p className="text-white font-semibold mb-1">Drop your movie here</p>
-                  <p className="text-[#475569] text-sm">or click to browse · any video file</p>
+                <div className="relative grid place-items-center">
+                  <span className="halo absolute w-28 h-28 rounded-full bg-accent [--halo:.2]" />
+                  <svg width="72" height="72" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="1.4"
+                    className={`transition-transform duration-500 ${isDragOver ? 'scale-125' : ''}`} aria-hidden>
+                    <circle className="draw" pathLength={1} cx="32" cy="32" r="30" />
+                    <path className="draw" pathLength={1} d="M26 21v22l18-11z" />
+                  </svg>
                 </div>
-                {R2_ENABLED ? (
-                  <span className="text-xs text-[#FACC15]/60 border border-dashed border-[#FACC15]/30 px-4 py-1.5 rounded-full">
-                    Uploads to Cloudflare R2 · streams to everyone
-                  </span>
-                ) : (
-                  <span className="text-xs text-[#FACC15]/60 border border-dashed border-[#FACC15]/30 px-4 py-1.5 rounded-full">
-                    File stays on your computer
-                  </span>
-                )}
+                <div className="text-center px-4">
+                  <GlitchTitle lines={['Drop your movie here']} className="text-[clamp(26px,3.4vw,46px)] tracking-[.12em] mb-2" />
+                  <p className="text-soft text-sm">
+                    <button type="button" className="underline underline-offset-4 cursor-pointer">or browse for any video file</button>
+                  </p>
+                </div>
+                <p className="text-xs text-soft">
+                  {R2_ENABLED ? 'Uploads to Cloudflare R2 and streams to everyone' : 'The file stays on your computer'}
+                </p>
               </div>
             ) : uploadActive ? (
-              <div className="h-full rounded-[18px] bg-black/30 flex flex-col items-center justify-center gap-6 px-8">
-                <div className="text-4xl">📡</div>
+              <div className="h-full rounded-2xl border border-line bg-black/20 flex flex-col items-center justify-center gap-8 px-8">
+                <GlitchTitle lines={['Uploading']} className="text-4xl tracking-[.14em]" />
                 <div className="w-full max-w-sm">
                   <div className="flex justify-between text-sm mb-2">
-                    <span className="text-white font-medium">{file?.name}</span>
-                    <span className="text-[#FACC15]">{progress}%</span>
+                    <span className="truncate mr-4">{file?.name}</span>
+                    <span className="text-accent tabular-nums">{progress}%</span>
                   </div>
-                  <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                  <div className="h-0.5 bg-line">
                     <div
-                      className="h-full bg-[#FACC15] rounded-full transition-all duration-300"
+                      className="h-full bg-accent transition-all duration-300"
                       style={{ width: `${progress}%` }}
                     />
                   </div>
-                  <p className="text-[#94A3B8] text-xs mt-3 text-center">
-                    Uploading to Cloudflare R2 · your crew will start streaming once done
+                  <p className="text-soft text-xs mt-4 text-center">
+                    Your crew can start watching once this finishes
                   </p>
                 </div>
-                {uploadError && <p className="text-[#EF4444] text-sm">{uploadError}</p>}
+                {uploadError && <p className="text-accent text-sm">{uploadError}</p>}
               </div>
             ) : showPlayer ? (
-              <div className="h-full rounded-[18px] overflow-hidden">
+              <div className="h-full rounded-2xl border border-line overflow-hidden">
                 <VideoPlayer
                   isHost={isHost}
                   file={(!R2_ENABLED && isHost) ? (file ?? undefined) : undefined}
@@ -364,7 +356,7 @@ export default function PartyRoom() {
                 />
               </div>
             ) : (
-              <div className="h-full rounded-[18px] overflow-hidden">
+              <div className="h-full rounded-2xl border border-line overflow-hidden">
                 <VideoPlayer
                   isHost={false}
                   onSyncEvent={handleSyncEvent}
@@ -377,7 +369,7 @@ export default function PartyRoom() {
           </div>
 
           {/* Crew mics strip */}
-          <div className="bg-[#0F172A]/75 backdrop-blur-xl border border-slate-700/80 rounded-[18px] mt-2 shrink-0">
+          <div className="mt-2 shrink-0">
             <VoicePanel
               participants={participants}
               localMuted={isMuted}

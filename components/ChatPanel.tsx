@@ -67,24 +67,24 @@ export default function ChatPanel({ messages, onSend, username }: ChatPanelProps
   const setFocused = (focused: boolean) => {
     const panel = document.getElementById('floatingChatPanel');
     if (!panel) return;
-    panel.style.backgroundColor = focused ? 'rgba(2,6,23,0.92)' : 'rgba(15,23,42,0.72)';
+    panel.style.backgroundColor = focused ? 'rgba(9,10,22,0.95)' : 'rgba(18,23,46,0.8)';
     panel.style.boxShadow = focused ? '0 18px 48px rgba(0,0,0,0.75)' : '0 14px 40px rgba(0,0,0,0.45)';
   };
 
   // Only show messages that haven't been fully removed yet
-  const visibleCaptions = messages.filter((m) => !goneIds.has(m.id)).slice(-6);
+  const visibleCaptions = logOpen ? [] : messages.filter((m) => !goneIds.has(m.id)).slice(-6);
 
   return (
     <>
       {/* Fading cinema captions above bar */}
       <div
-        className="fixed bottom-20 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-2xl z-30 flex flex-col gap-1.5 pointer-events-none"
+        className="fixed bottom-36 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-2xl z-30 flex flex-col gap-1.5 pointer-events-none"
         style={{ scrollbarWidth: 'none' }}
       >
         {visibleCaptions.map((msg) => (
           <div
             key={msg.id}
-            className="self-start flex items-baseline gap-1.5 px-3 py-1.5 rounded-2xl text-sm leading-snug"
+            className="bubble self-start flex items-baseline gap-1.5 px-3 py-1.5 rounded-lg text-sm leading-snug"
             style={{
               backgroundColor: 'rgba(0,0,0,0.78)',
               backdropFilter: 'blur(8px)',
@@ -105,10 +105,10 @@ export default function ChatPanel({ messages, onSend, username }: ChatPanelProps
       <div
         className="fixed left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-2xl z-30"
         style={{
-          bottom: logOpen ? '76px' : '76px',
+          bottom: '76px',
           maxHeight: logOpen ? '260px' : '0px',
           overflow: 'hidden',
-          transition: 'max-height 0.3s ease',
+          transition: 'max-height 0.6s cubic-bezier(0,0,0,1)',
           pointerEvents: logOpen ? 'auto' : 'none',
         }}
       >
@@ -117,9 +117,9 @@ export default function ChatPanel({ messages, onSend, username }: ChatPanelProps
           className="flex flex-col gap-1 p-3 overflow-y-auto"
           style={{
             maxHeight: '260px',
-            backgroundColor: 'rgba(2,6,23,0.88)',
+            backgroundColor: 'rgba(9,10,22,0.94)',
             backdropFilter: 'blur(16px)',
-            borderRadius: '16px 16px 0 0',
+            borderRadius: '16px',
             scrollbarWidth: 'none',
           }}
         >
@@ -142,11 +142,11 @@ export default function ChatPanel({ messages, onSend, username }: ChatPanelProps
         id="floatingChatPanel"
         className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-2xl z-40 backdrop-blur-xl overflow-hidden"
         style={{
-          backgroundColor: 'rgba(15,23,42,0.72)',
-          border: 'none',
-          borderRadius: logOpen ? '0 0 999px 999px' : '999px',
+          backgroundColor: 'rgba(18,23,46,0.8)',
+          border: '1px solid rgba(202,186,192,0.3)',
+          borderRadius: '999px',
           boxShadow: '0 14px 40px rgba(0,0,0,0.45)',
-          transition: 'background-color 0.25s ease, box-shadow 0.25s ease, border-radius 0.3s ease',
+          transition: 'background-color 0.25s ease, box-shadow 0.25s ease',
         }}
         onMouseEnter={() => setFocused(true)}
         onMouseLeave={(e) => { if (!e.currentTarget.matches(':focus-within')) setFocused(false); }}
@@ -160,8 +160,10 @@ export default function ChatPanel({ messages, onSend, username }: ChatPanelProps
             type="button"
             onClick={() => setLogOpen((o) => !o)}
             className="shrink-0 w-9 h-9 flex items-center justify-center rounded-full transition active:scale-95"
-            style={{ backgroundColor: 'rgba(255,255,255,0.08)', color: logOpen ? '#FACC15' : '#94A3B8' }}
+            style={{ backgroundColor: 'rgba(255,255,255,0.08)', color: logOpen ? '#E61E1E' : '#D0BCBC' }}
             title={logOpen ? 'Hide chat log' : 'Show chat log'}
+            aria-label={logOpen ? 'Hide chat log' : 'Show chat log'}
+            aria-expanded={logOpen}
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
               <path d="M2 3h12a1 1 0 0 1 0 2H2a1 1 0 0 1 0-2zm0 4h9a1 1 0 0 1 0 2H2a1 1 0 0 1 0-2zm0 4h7a1 1 0 0 1 0 2H2a1 1 0 0 1 0-2z"/>
@@ -181,8 +183,8 @@ export default function ChatPanel({ messages, onSend, username }: ChatPanelProps
             style={{ backgroundColor: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.1)', transition: 'background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease' }}
             onFocus={(e) => {
               e.currentTarget.style.backgroundColor = 'rgba(0,0,0,0.98)';
-              e.currentTarget.style.borderColor = '#FACC15';
-              e.currentTarget.style.boxShadow = '0 0 0 2px rgba(250,204,21,0.2)';
+              e.currentTarget.style.borderColor = '#E61E1E';
+              e.currentTarget.style.boxShadow = '0 0 0 2px rgba(230,30,30,0.25)';
               setFocused(true);
             }}
             onBlur={(e) => {
@@ -195,8 +197,7 @@ export default function ChatPanel({ messages, onSend, username }: ChatPanelProps
           <button
             type="submit"
             disabled={!text.trim()}
-            className="px-5 py-2.5 rounded-full font-extrabold text-xs sm:text-sm shadow-md active:scale-95 transition cursor-pointer shrink-0 disabled:opacity-40"
-            style={{ backgroundColor: '#FACC15', color: '#0F172A' }}
+            className="btn btn-solid btn-sm shrink-0"
           >
             Send
           </button>
