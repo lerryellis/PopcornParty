@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { v4 as uuidv4 } from 'uuid';
 import { useSocket } from '@/lib/useSocket';
@@ -44,10 +44,9 @@ export default function PartyRoom() {
   const [syncEvents, setSyncEvents] = useState<SyncEvent[]>([]);
 
   const [showTicket, setShowTicket] = useState(false);
-  const appendChunkRef = useRef<((chunk: ArrayBuffer) => void) | null>(null);
 
   const { warp, setCalm } = useFx();
-  const { socket } = useSocket();
+  const { socket, socketId } = useSocket();
 
   useEffect(() => {
     setCalm(joined);
@@ -55,21 +54,19 @@ export default function PartyRoom() {
   }, [joined, setCalm]);
   const { upload, progress, uploading, error: uploadError, r2Key } = useR2Upload();
 
-  const { sendVideoChunk, isMuted, toggleMute } = useWebRTC({
-    roomId,
-    userId,
-    isHost,
-    socket,
-    onVideoChunk: (chunk) => appendChunkRef.current?.(chunk),
-  });
+  const { shareMovie, movieStream, isMuted, toggleMute } = useWebRTC({ isHost, socket });
 
+  // Re-runs with a new socketId after a reconnect, so we get back into the room
   useEffect(() => {
-    if (!joined || !socket) return;
+    if (!joined || !socketId) return;
     socket.emit('join-room', roomId, userId, username, isHost);
-    if (isHost) setShowTicket(true);
     if (!isHost) socket.emit('request-sync', roomId);
     return () => { socket.emit('leave-room'); };
-  }, [joined, socket, roomId, userId, username, isHost]);
+  }, [joined, socket, socketId, roomId, userId, username, isHost]);
+
+  useEffect(() => {
+    if (joined && isHost) setShowTicket(true);
+  }, [joined, isHost]);
 
   useEffect(() => {
     if (!socket) return;
@@ -256,8 +253,6 @@ export default function PartyRoom() {
   }
 
   const hostReady = isHost && !!file;
-  const guestReady = !isHost && (R2_ENABLED ? !!guestVideoUrl : true);
-  const showPlayer = hostReady || guestReady;
   const uploadActive = isHost && R2_ENABLED && uploading;
 
   // === Main party room ===
@@ -341,28 +336,26 @@ export default function PartyRoom() {
                 </div>
                 {uploadError && <p className="text-accent text-sm">{uploadError}</p>}
               </div>
-            ) : showPlayer ? (
+            ) : hostReady ? (
               <div className="h-full rounded-2xl border border-line overflow-hidden">
                 <VideoPlayer
-                  isHost={isHost}
-                  file={(!R2_ENABLED && isHost) ? (file ?? undefined) : undefined}
-                  videoUrl={R2_ENABLED ? (isHost ? undefined : (guestVideoUrl ?? undefined)) : undefined}
-                  r2HostUrl={R2_ENABLED && isHost && !uploading ? (guestVideoUrl ?? undefined) : undefined}
+                  isHost
+                  file={file ?? undefined}
                   onSyncEvent={handleSyncEvent}
                   syncEvents={syncEvents}
-                  setAppendChunk={(fn) => { appendChunkRef.current = fn; }}
-                  isLive={!!file && isHost}
-                  sendVideoChunk={!R2_ENABLED ? sendVideoChunk : undefined}
+                  isLive
+                  onStream={R2_ENABLED ? undefined : shareMovie}
                 />
               </div>
             ) : (
               <div className="h-full rounded-2xl border border-line overflow-hidden">
                 <VideoPlayer
                   isHost={false}
+                  videoUrl={guestVideoUrl ?? undefined}
+                  movieStream={movieStream}
                   onSyncEvent={handleSyncEvent}
                   syncEvents={syncEvents}
-                  setAppendChunk={(fn) => { appendChunkRef.current = fn; }}
-                  isLive={false}
+                  isLive={!!movieStream}
                 />
               </div>
             )}

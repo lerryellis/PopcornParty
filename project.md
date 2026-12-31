@@ -5,10 +5,9 @@ https://popcornparty-lerryellis-projects.vercel.app
 
 ## Stack
 - Next.js 16 App Router (TypeScript, Tailwind v4)
-- Custom Node.js + Socket.io server for local dev (`server/index.ts`)
+- Custom Node.js + `ws` server for local dev (`server/index.ts`); room logic shared with Vercel in `lib/roomServer.ts`
 - Vercel WebSocket via `upgradeWebSocket` from `@vercel/functions` (`app/api/ws/route.ts`)
-- WebRTC mesh for voice + P2P video (RTCDataChannel)
-- MediaSource Extensions (MSE) for guest video reconstruction
+- WebRTC for voice + P2P video (host's player is captured with `captureStream()` and sent as media tracks)
 - Cloudflare R2 (S3-compatible) for video hosting in R2 mode
 
 ## Branding

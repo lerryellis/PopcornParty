@@ -1,8 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useMediaSource } from '@/lib/useMediaSource';
 import { GlitchTitle } from '@/components/fx/Glitch';
+
+type CapturableVideo = HTMLVideoElement & {
+  captureStream?: () => MediaStream;
+  mozCaptureStream?: () => MediaStream;
+};
 
 export interface SyncEvent {
   type: 'play' | 'pause' | 'seek';
@@ -13,12 +17,13 @@ interface VideoPlayerProps {
   isHost: boolean;
   file?: File;
   videoUrl?: string;
-  r2HostUrl?: string;
+  /** Guest: the host's live picture and sound (P2P mode) */
+  movieStream?: MediaStream | null;
   onSyncEvent?: (event: SyncEvent) => void;
   syncEvents?: SyncEvent[];
-  setAppendChunk?: (fn: (chunk: ArrayBuffer) => void) => void;
   isLive?: boolean;
-  sendVideoChunk?: (chunk: ArrayBuffer) => void;
+  /** Host: receives a live capture of the player to send to guests */
+  onStream?: (stream: MediaStream) => void;
 }
 
 function formatTime(secs: number): string {
@@ -76,8 +81,9 @@ export default function VideoPlayer({
   videoUrl,
   onSyncEvent,
   syncEvents = [],
-  setAppendChunk,
+  movieStream,
   isLive = false,
+  onStream,
 }: VideoPlayerProps) {
   const hostVideoRef = useRef<HTMLVideoElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -86,14 +92,29 @@ export default function VideoPlayer({
   const [volume, setVolume] = useState(1);
   const [hostSrc, setHostSrc] = useState<string | null>(null);
   const suppressSyncRef = useRef(false);
+  const [streamStarted, setStreamStarted] = useState(false);
+  const [needsTap, setNeedsTap] = useState(false);
+  const [captureError, setCaptureError] = useState(false);
 
-  const { attachVideo, appendChunk } = useMediaSource();
-
+  // Guest: play the live stream, asking for a tap if the browser blocks sound
   useEffect(() => {
-    if (!isHost && setAppendChunk) {
-      setAppendChunk(() => appendChunk);
-    }
-  }, [isHost, appendChunk, setAppendChunk]);
+    const video = hostVideoRef.current;
+    if (isHost || !movieStream || !video) return;
+    setStreamStarted(false);
+    video.srcObject = movieStream;
+    video.play().catch((err: DOMException) => {
+      if (err.name === 'NotAllowedError') setNeedsTap(true);
+    });
+    return () => { video.srcObject = null; };
+  }, [isHost, movieStream]);
+
+  const captureForGuests = () => {
+    const video = hostVideoRef.current as CapturableVideo | null;
+    if (!isHost || !onStream || !video) return;
+    const stream = video.captureStream?.() ?? video.mozCaptureStream?.();
+    if (stream) onStream(stream);
+    else setCaptureError(true);
+  };
 
   useEffect(() => {
     if (!isHost || !file) return;
@@ -103,7 +124,7 @@ export default function VideoPlayer({
   }, [isHost, file]);
 
   useEffect(() => {
-    if (isHost) return;
+    if (isHost || movieStream) return; // a live stream is already in step with the host
     const latest = syncEvents[syncEvents.length - 1];
     if (!latest) return;
 
@@ -120,7 +141,7 @@ export default function VideoPlayer({
       video.pause();
     }
     setTimeout(() => { suppressSyncRef.current = false; }, 200);
-  }, [syncEvents, isHost]);
+  }, [syncEvents, isHost, movieStream]);
 
   const handlePlay = useCallback(() => {
     setPlaying(true);
@@ -169,13 +190,8 @@ export default function VideoPlayer({
     hostVideoRef.current?.requestFullscreen?.();
   };
 
-  const setVideoRef = (el: HTMLVideoElement | null) => {
-    hostVideoRef.current = el;
-    if (!isHost && !videoUrl && el) attachVideo(el);
-  };
-
   const effectiveSrc = videoUrl ?? (isHost ? (hostSrc ?? undefined) : undefined);
-  const noVideo = !effectiveSrc && (!isHost || !file);
+  const noVideo = !effectiveSrc && (!isHost || !file) && !movieStream;
 
   return (
     <div className="relative w-full h-full bg-black flex flex-col rounded-2xl overflow-hidden">
@@ -189,9 +205,10 @@ export default function VideoPlayer({
         </div>
       ) : (
         <video
-          ref={setVideoRef}
+          ref={hostVideoRef}
           src={effectiveSrc}
-          className="flex-1 w-full object-contain bg-black"
+          className="flex-1 min-h-0 w-full object-contain bg-black"
+          onLoadedData={() => { setStreamStarted(true); captureForGuests(); }}
           onPlay={handlePlay}
           onPause={handlePause}
           onSeeked={handleSeeked}
@@ -199,6 +216,26 @@ export default function VideoPlayer({
           onLoadedMetadata={() => setDuration(hostVideoRef.current?.duration ?? 0)}
           playsInline
         />
+      )}
+
+      {movieStream && !streamStarted && !needsTap && (
+        <div className="absolute inset-0 grid place-items-center pointer-events-none">
+          <GlitchTitle as="p" lines={['Waiting for', 'the host to press play']} className="text-center text-[clamp(26px,3.4vw,46px)] tracking-[.12em]" />
+        </div>
+      )}
+
+      {needsTap && (
+        <div className="absolute inset-0 grid place-items-center">
+          <button type="button" className="btn btn-solid" onClick={() => { setNeedsTap(false); hostVideoRef.current?.play().catch(() => {}); }}>
+            Tap to watch
+          </button>
+        </div>
+      )}
+
+      {captureError && (
+        <p role="alert" className="absolute top-3 inset-x-3 mx-auto w-fit bg-black/80 rounded-lg px-4 py-2 text-sm text-center">
+          This browser can&apos;t share video directly. Host from Chrome, Edge or Firefox instead.
+        </p>
       )}
 
       {isLive && (
@@ -210,6 +247,7 @@ export default function VideoPlayer({
 
       {!noVideo && (
         <div className="bg-gradient-to-t from-black/90 to-transparent px-3 pb-3 pt-6 flex flex-col gap-2">
+          {!movieStream && (
           <input
             type="range"
             min={0}
@@ -220,8 +258,10 @@ export default function VideoPlayer({
             disabled={!isHost}
             className="w-full h-1 accent-[#E61E1E] cursor-pointer disabled:cursor-default"
           />
+          )}
 
           <div className="flex items-center justify-between gap-3 text-white">
+            {movieStream ? <span /> : (
             <div className="flex items-center gap-3">
               <button
                 onClick={togglePlay}
@@ -238,6 +278,7 @@ export default function VideoPlayer({
                 {formatTime(currentTime)} / {formatTime(duration)}
               </span>
             </div>
+            )}
 
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-1.5">
